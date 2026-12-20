@@ -1,0 +1,40 @@
+from collector.trades import TradeSource, parse_trades, recent_months
+
+OK = """<?xml version="1.0"?><response><header><resultCode>000</resultCode><resultMsg>OK</resultMsg></header>
+<body><items>
+<item><aptNm>힐스테이트수원파크포레</aptNm><buildYear>2024</buildYear><cdealType> </cdealType>
+<dealAmount>85,500</dealAmount><dealDay>7</dealDay><dealMonth>10</dealMonth><dealYear>2026</dealYear>
+<excluUseAr>84.9541</excluUseAr><jibun>465</jibun><umdNm>서둔동</umdNm></item>
+<item><aptNm>취소된거래</aptNm><buildYear>2020</buildYear><cdealType>O</cdealType>
+<dealAmount>10,000</dealAmount><dealDay>1</dealDay><dealMonth>10</dealMonth><dealYear>2026</dealYear>
+<excluUseAr>84</excluUseAr><jibun>1</jibun><umdNm>서둔동</umdNm></item>
+</items><totalCount>2</totalCount></body></response>"""
+
+NOT_REGISTERED = """<OpenAPI_ServiceResponse><cmmMsgHeader><errMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</errMsg>
+<returnReasonCode>30</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>"""
+
+
+def test_parse_trades_strips_comma_and_drops_cancelled():
+    rows, total = parse_trades(OK, "apt", "41113")
+    assert total == 2
+    assert len(rows) == 1
+    r = rows[0]
+    assert (r["price"], r["area"], r["build_year"], r["date"], r["name"]) == \
+        (85500, 84.9541, 2024, "2026-10-07", "힐스테이트수원파크포레")
+
+
+def test_recent_months_crosses_year():
+    assert recent_months("2026-02-10", 3) == ["202602", "202601", "202512"]
+
+
+def test_unregistered_key_marks_kind_broken_once():
+    calls = []
+
+    def f(url, params=None, headers=None):
+        calls.append(url)
+        return NOT_REGISTERED
+
+    s = TradeSource(fetch=f)
+    assert s.recent("officetel", "11200", "2026-12-20") == []
+    assert len(calls) == 1
+    assert "officetel" in s.broken and len(s.warnings) == 1

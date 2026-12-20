@@ -1,0 +1,16 @@
+"""비교 기준값. 바꾸고 싶으면 여기만 고친다."""
+
+RADIUS_KM = 3.0          # 인근 범위
+AREA_TOLERANCE = 5.0     # 같은 평형: 전용면적 ±5㎡
+MONTHS = 6               # 최근 6개월 실거래
+MAX_AGE_YEARS = 15       # 준공 15년 이내 단지만 비교 (없으면 해제)
+MIN_SAMPLES = 3          # 이보다 적으면 "표본 적음"
+
+APPLYHOME_BASE = "https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1"
+RTMS_BASE = "https://apis.data.go.kr/1613000"
+RTMS_ENDPOINTS = {
+    "apt": "RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade",
+    "officetel": "RTMSDataSvcOffiTrade/getRTMSDataSvcOffiTrade",
+}
+NAVER_GEOCODE = "https://maps.apigw.ntruss.com/map-geocode/v2/geocode"
+NAVER_REVERSE = "https://maps.apigw.ntruss.com/map-reversegeocode/v2/gc"
