@@ -91,12 +91,13 @@ class TradeSource:
             return []
         except Exception as e:
             self._warn(f"{KIND_KO[kind]} {sgg} {ym} 실거래가 오류: {e}")
+            self.cache[key] = []  # 같은 실행 안에서는 다시 요청하지 않는다
             return []
         self.cache[key] = rows
         return rows
 
     def prefetch(self, kind: str, sggs, today: str, months: int = config.MONTHS,
-                 workers: int = config.WORKERS) -> None:
+                 workers: int = config.TRADE_WORKERS) -> None:
         jobs = [(kind, g, ym) for g in sggs for ym in recent_months(today, months)
                 if (kind, g, ym) not in self.cache]
         with ThreadPoolExecutor(workers) as ex:

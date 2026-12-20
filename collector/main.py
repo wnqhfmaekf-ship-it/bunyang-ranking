@@ -128,7 +128,7 @@ def run(today: str, out_path: Path, cache_path: Path, fetch=http.fetch, log=prin
     }
     ok_new = sum(r["gap"] is not None for r in rows)
     ok_old = _ok_count(out_path)
-    if ok_old and ok_new < ok_old * config.MIN_KEEP_RATIO:
+    if ok_new == 0 or (ok_old and ok_new < ok_old * config.MIN_KEEP_RATIO):
         log(f"차익이 계산된 평형이 {ok_old}개 → {ok_new}개로 크게 줄었어요. 자료 서버 장애로 보고 이전 결과를 유지합니다.")
         for w in result["warnings"]:
             log("경고: " + w)

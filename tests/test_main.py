@@ -73,11 +73,14 @@ def test_old_buildings_geocoded_only_when_no_new(tmp_path):
     assert any(q.endswith("먼동 99") for q in queries)
 
 
-def test_budget_zero_still_writes_output(tmp_path):
-    r = run("2026-12-20", tmp_path / "o.json", tmp_path / "g.json", fetch=fake,
-            log=lambda *_: None, budget_minutes=0)
-    assert (tmp_path / "o.json").exists()
-    assert any("시간 제한" in w for w in r["warnings"])
+def test_budget_zero_logs_skip_and_keeps_previous(tmp_path):
+    import pytest
+    from collector.main import DegradedRun
+    logs = []
+    with pytest.raises(DegradedRun):
+        run("2026-12-20", tmp_path / "o.json", tmp_path / "g.json", fetch=fake,
+            log=logs.append, budget_minutes=0)
+    assert any("시간 제한" in l for l in logs)
 
 
 def test_reverse_denied_is_reported(tmp_path):
@@ -88,8 +91,12 @@ def test_reverse_denied_is_reported(tmp_path):
             raise urllib.error.HTTPError(url, 403, "Forbidden", {}, None)
         return fake(url, params, headers)
 
-    r = run("2026-12-20", tmp_path / "o.json", tmp_path / "g.json", fetch=f, log=lambda *_: None)
-    assert any("Reverse Geocoding" in w for w in r["warnings"])
+    import pytest
+    from collector.main import DegradedRun
+    logs = []
+    with pytest.raises(DegradedRun):
+        run("2026-12-20", tmp_path / "o.json", tmp_path / "g.json", fetch=f, log=logs.append)
+    assert any("Reverse Geocoding" in l for l in logs)
 
 
 def test_degraded_run_keeps_previous_result(tmp_path):
@@ -107,3 +114,17 @@ def test_degraded_run_keeps_previous_result(tmp_path):
     with pytest.raises(DegradedRun):
         run("2026-12-20", out, tmp_path / "g.json", fetch=broken, log=lambda *_: None)
     assert out.read_text() == before
+
+
+def test_all_empty_result_is_not_saved_even_without_previous(tmp_path):
+    import pytest
+    from collector.main import DegradedRun
+
+    def broken(url, params=None, headers=None):
+        if "RTMSDataSvcAptTrade" in url:
+            raise OSError("server down")
+        return fake(url, params, headers)
+
+    with pytest.raises(DegradedRun):
+        run("2026-12-20", tmp_path / "o.json", tmp_path / "g.json", fetch=broken, log=lambda *_: None)
+    assert not (tmp_path / "o.json").exists()

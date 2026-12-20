@@ -46,3 +46,16 @@ def test_deadline_stops_new_requests():
     s.deadline = 0
     assert s.recent("apt", "41113", "2026-12-20") == []
     assert calls == [] and s.skipped == 6
+
+
+def test_failed_month_not_retried_in_same_run():
+    calls = []
+
+    def f(*a, **k):
+        calls.append(1)
+        raise OSError("timeout")
+
+    s = TradeSource(fetch=f)
+    s.prefetch("apt", ["41113"], "2026-12-20")
+    s.recent("apt", "41113", "2026-12-20")
+    assert len(calls) == 6
