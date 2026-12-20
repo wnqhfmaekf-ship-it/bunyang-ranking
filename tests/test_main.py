@@ -78,3 +78,15 @@ def test_budget_zero_still_writes_output(tmp_path):
             log=lambda *_: None, budget_minutes=0)
     assert (tmp_path / "o.json").exists()
     assert any("시간 제한" in w for w in r["warnings"])
+
+
+def test_reverse_denied_is_reported(tmp_path):
+    import urllib.error
+
+    def f(url, params=None, headers=None):
+        if "reversegeocode" in url:
+            raise urllib.error.HTTPError(url, 403, "Forbidden", {}, None)
+        return fake(url, params, headers)
+
+    r = run("2026-12-20", tmp_path / "o.json", tmp_path / "g.json", fetch=f, log=lambda *_: None)
+    assert any("Reverse Geocoding" in w for w in r["warnings"])

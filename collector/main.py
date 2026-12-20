@@ -96,6 +96,10 @@ def run(today: str, out_path: Path, cache_path: Path, fetch=http.fetch, log=prin
         geo.save()
 
     warnings += trades_src.warnings
+    names = {"geocode": "Geocoding", "reverse": "Reverse Geocoding"}
+    for api in sorted(geo.denied):
+        warnings.append(f"네이버 지도 {names[api]} 사용 권한이 없어요(401/403). 네이버 클라우드 콘솔 → Maps → Application에서 "
+                        f"{names[api]}를 켜 주세요.")
     if geo.skipped:
         warnings.append(f"시간 제한으로 위치 확인을 {geo.skipped}건 건너뛰었어요. 다음 갱신 때 이어서 채워집니다.")
     if geo.failures:

@@ -64,3 +64,16 @@ def test_geocode_many_dedupes(tmp_path):
     g = Geocoder(tmp_path / "c.json", fetch=fake)
     assert g.geocode_many(["a", "b", "a"]) == {"a": (2.0, 1.0), "b": (2.0, 1.0)}
     assert sorted(calls) == ["a", "b"]
+
+
+def test_reverse_403_stops_further_calls(tmp_path):
+    import urllib.error
+    calls = []
+
+    def fake(url, params=None, headers=None):
+        calls.append(url)
+        raise urllib.error.HTTPError(url, 403, "Forbidden", {}, None)
+
+    g = Geocoder(tmp_path / "c.json", fetch=fake)
+    assert g.regions_within(37.5, 127.0, 3.0) == {}
+    assert len(calls) == 1 and g.denied == {"reverse"}

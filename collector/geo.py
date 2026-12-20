@@ -3,6 +3,7 @@ import json
 import math
 import os
 import time
+import urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -43,6 +44,7 @@ class Geocoder:
         }
         self.failures = 0
         self.skipped = 0
+        self.denied: set[str] = set()  # 권한 오류가 난 API ("geocode", "reverse")
         self.deadline = None  # time.monotonic() 값. 지나면 캐시에 없는 주소는 건너뛴다.
 
     def save(self):
@@ -53,6 +55,8 @@ class Geocoder:
         key = "g:" + address
         if key in self.cache:
             return tuple(self.cache[key]) if self.cache[key] else None
+        if "geocode" in self.denied:
+            return None
         if self.deadline is not None and time.monotonic() > self.deadline:
             self.skipped += 1
             return None
@@ -62,6 +66,11 @@ class Geocoder:
             addrs = d.get("addresses") or []
             if addrs:
                 result = (float(addrs[0]["y"]), float(addrs[0]["x"]))
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403):
+                self.denied.add("geocode")
+            self.failures += 1
+            return None
         except Exception:
             self.failures += 1
             return None  # 실패는 캐시하지 않는다 (다음에 다시 시도)
@@ -79,9 +88,16 @@ class Geocoder:
         key = f"r:{lat:.4f},{lng:.4f}"
         if key in self.cache:
             return tuple(self.cache[key]) if self.cache[key] else None
+        if "reverse" in self.denied:
+            return None
         try:
             d = json.loads(self.fetch(config.NAVER_REVERSE, {
                 "coords": f"{lng},{lat}", "orders": "legalcode", "output": "json"}, self.headers))
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403):
+                self.denied.add("reverse")
+            self.failures += 1
+            return None
         except Exception:
             self.failures += 1
             return None
