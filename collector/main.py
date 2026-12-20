@@ -90,7 +90,7 @@ def run(today: str, out_path: Path, cache_path: Path, fetch=http.fetch, log=prin
                 "area": round(m["area"], 2), "types": m["types"], "price": m["price"],
                 **stats, "status": status, "resale": resale,
                 "notice_date": l["notice_date"], "receipt_start": l["receipt_start"],
-                "receipt_end": l["receipt_end"], "move_in": l["move_in"], "url": l["url"],
+                "receipt_end": l["receipt_end"], "closed": l.get("closed", False), "move_in": l["move_in"], "url": l["url"],
                 "flags": l["flags"],
             })
         geo.save()

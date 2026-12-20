@@ -1,4 +1,5 @@
 """청약홈 분양정보 (아파트, 오피스텔)."""
+import datetime as dt
 import json
 import math
 import os
@@ -69,11 +70,14 @@ def _flags(r: dict) -> dict:
 
 
 def fetch_listings(today: str, fetch=http.fetch) -> tuple[list[dict], list[str]]:
-    """접수 마감일이 today(YYYY-MM-DD) 이후인 공고. (목록, 경고)"""
+    """접수 마감일이 today(YYYY-MM-DD) 이후인 공고. 오피스텔은 마감 후 OFFICETEL_GRACE_DAYS까지. (목록, 경고)"""
     listings, warnings = [], []
     for kind, (list_ep, model_ep, end_field, start_field) in SOURCES.items():
+        since = today
+        if kind == "officetel":
+            since = (dt.date.fromisoformat(today) - dt.timedelta(days=config.OFFICETEL_GRACE_DAYS)).isoformat()
         try:
-            details = _get_all(fetch, list_ep, {f"{end_field}::GTE": today})
+            details = _get_all(fetch, list_ep, {f"{end_field}::GTE": since})
         except Exception as e:
             warnings.append(f"{KIND_KO[kind]} 분양 목록을 받지 못했습니다: {e}")
             continue
@@ -103,6 +107,7 @@ def fetch_listings(today: str, fetch=http.fetch) -> tuple[list[dict], list[str]]
                 "notice_date": r.get("RCRIT_PBLANC_DE"),
                 "receipt_start": r.get(start_field),
                 "receipt_end": r.get(end_field),
+                "closed": bool(r.get(end_field)) and r.get(end_field) < today,
                 "move_in": r.get("MVN_PREARNGE_YM"),
                 "units": r.get("TOT_SUPLY_HSHLDCO"),
                 "flags": _flags(r) if kind == "apt" else None,

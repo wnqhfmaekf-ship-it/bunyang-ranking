@@ -77,7 +77,7 @@
 <body>
 <div class="wrap">
   <h1>분양 차익 순위</h1>
-  <p class="lede">분양 중·예정인 아파트와 오피스텔의 분양가를 반경 3km 안 같은 유형·같은 평형의 최근 실거래 평균과 비교했어요. 전매제한 기간도 함께 볼 수 있어요.</p>
+  <p class="lede">분양 중·예정인 아파트와 오피스텔(최근 30일 내 접수 마감 포함)의 분양가를 반경 3km 안 같은 유형·같은 평형의 최근 실거래 평균과 비교했어요. 전매제한 기간도 함께 볼 수 있어요.</p>
   <div class="meta" id="meta"></div>
   <div class="warns" id="warns" hidden></div>
 
@@ -212,6 +212,7 @@ function render() {
     const gapCls = r.gap == null ? "" : r.gap >= 0 ? "gap-up" : "gap-down";
     const chips = [
       `<span class="chip kind-${r.kind}">${r.kind === "apt" ? "아파트" : "오피스텔"}</span>`,
+      r.closed ? `<span class="chip" title="청약 접수는 끝났어요. 선착순 분양 여부는 분양사무소에 확인하세요.">접수 마감</span>` : "",
       r.low_sample ? `<span class="chip warn" title="비교 거래 ${r.samples}건">표본 적음</span>` : "",
       r.old_included ? `<span class="chip warn" title="준공 ${DATA.criteria.max_age_years}년 이내 거래가 없어 구축까지 포함">구축 포함</span>` : "",
       r.gap == null ? `<span class="chip">${STATUS[r.status] || ""}</span>` : "",

@@ -27,6 +27,7 @@ def fake_fetch(url, params=None, headers=None):
     if url.endswith("getAPTLttotPblancMdl"):
         return page(APT_MODELS)
     if url.endswith("getUrbtyOfctlLttotPblancDetail"):
+        assert params["cond[SUBSCRPT_RCEPT_ENDDE::GTE]"] == "2026-11-20"  # 30일 전까지
         return page(OFFI_DETAILS)
     if url.endswith("getUrbtyOfctlLttotPblancMdl"):
         assert params["cond[HOUSE_MANAGE_NO::EQ]"] == "2026950102"
@@ -54,6 +55,16 @@ def test_fetch_listings_apt_and_officetel_only():
     assert apt["flags"] == {"speculative": False, "adjusted": False, "price_cap": True, "public_land": True}
     assert [m["price"] for m in apt["models"]] == [50801, 73000]
     assert offi["models"][0]["area"] == 35.83 and offi["flags"] is None
+    assert apt["closed"] is False and offi["closed"] is False
+
+
+def test_officetel_closed_flag():
+    def f(url, params=None, headers=None):
+        if url.endswith("getUrbtyOfctlLttotPblancDetail"):
+            return page([{**OFFI_DETAILS[0], "SUBSCRPT_RCEPT_ENDDE": "2026-12-15"}])
+        return fake_fetch(url, params, headers)
+    listings, _ = fetch_listings("2026-12-20", fetch=f)
+    assert [l["closed"] for l in listings if l["kind"] == "officetel"] == [True]
 
 
 def test_officetel_failure_keeps_apt():
