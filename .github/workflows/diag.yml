@@ -1,0 +1,16 @@
+name: diag-naver
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["tools/diag_naver.py"]
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/diag_naver.py
+        env:
+          NAVER_MAP_CLIENT_ID: ${{ secrets.NAVER_MAP_CLIENT_ID }}
+          NAVER_MAP_CLIENT_SECRET: ${{ secrets.NAVER_MAP_CLIENT_SECRET }}
