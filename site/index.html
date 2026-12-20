@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>분양 차익 순위</title>
+<title>분양 차익 순위 · 분양가 대비 인근 시세 차익과 전매제한 비교</title>
+<meta name="description" content="분양 중인 아파트·오피스텔의 분양가를 반경 3km 같은 평형 실거래가와 비교해 시세 차익이 큰 순으로 보여 줍니다. 전매제한 기간도 함께 확인하세요. 매일 자동 갱신.">
+<meta name="google-adsense-account" content="ca-pub-4015299407681049">
+<meta property="og:title" content="분양 차익 순위">
+<meta property="og:description" content="분양가 대비 인근 시세 차익과 전매제한 기간을 한눈에. 매일 갱신.">
+<meta property="og:type" content="website">
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4015299407681049" crossorigin="anonymous"></script>
 <style>
   :root {
     --bg: #f6f5f2; --card: #ffffff; --ink: #1d1d1b; --sub: #6b6a66; --line: #e4e2dc;
@@ -71,11 +77,18 @@
   .detail table td, .detail table th { padding: 6px 10px; }
   a { color: inherit; }
   .empty { padding: 40px; text-align: center; color: var(--sub); }
+  nav.top { display: flex; gap: 16px; font-size: 14px; margin-bottom: 18px; }
+  nav.top a { color: var(--sub); text-decoration: none; }
+  nav.top a:hover { color: var(--ink); text-decoration: underline; }
+  .guide { margin-top: 26px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; font-size: 14px; line-height: 1.75; }
+  .guide h2 { font-size: 16px; margin: 0 0 6px; }
+  .guide p { margin: 6px 0; }
   footer { margin-top: 22px; font-size: 12px; color: var(--sub); line-height: 1.7; }
 </style>
 </head>
 <body>
 <div class="wrap">
+  <nav class="top"><a href="./">순위</a><a href="about.html">계산 방법</a><a href="privacy.html">개인정보처리방침</a></nav>
   <h1>분양 차익 순위</h1>
   <p class="lede">분양 중·예정인 아파트와 오피스텔(최근 30일 내 접수 마감 포함)의 분양가를 반경 3km 안 같은 유형·같은 평형의 최근 실거래 평균과 비교했어요. 전매제한 기간도 함께 볼 수 있어요.</p>
   <div class="meta" id="meta"></div>
@@ -122,9 +135,16 @@
     </table>
   </div>
 
+  <section class="guide">
+    <h2>이 표 읽는 법</h2>
+    <p><b>차익</b>은 분양 단지 반경 3km 안에서 같은 유형(아파트는 아파트, 오피스텔은 오피스텔)·전용면적 ±5㎡인 단지의 최근 6개월 실거래 평균에서 분양가(평형별 최고가)를 뺀 값이에요. 준공 15년 이내 단지를 먼저 비교하고, 없으면 구축까지 넓혀 "구축 포함"으로 표시해요. 비교 거래가 3건 미만이면 "표본 적음"으로 표시하니 참고만 하세요.</p>
+    <p><b>전매제한</b>은 수도권·비수도권, 공공택지·규제지역 여부 같은 조건으로 추정한 기간이에요. 짧을수록 분양권을 일찍 팔 수 있어요. 정확한 기간은 행을 눌러 청약홈 모집공고에서 확인하세요. 자세한 기준은 <a href="about.html">계산 방법</a>에 정리해 두었어요.</p>
+  </section>
+
   <footer>
     <div id="criteria"></div>
     <div>인근 시세는 국토교통부 실거래가 평균이고, 분양가는 청약홈 공고의 평형별 최고가예요. 전매제한은 지역·택지 조건으로 추정한 값이라 실제와 다를 수 있어요.</div>
+    <div>자료: 한국부동산원 청약홈 분양정보, 국토교통부 아파트·오피스텔 매매 실거래가 (공공데이터포털) · <a href="about.html">계산 방법</a> · <a href="privacy.html">개인정보처리방침</a></div>
     <div><b>투자 권유가 아닙니다. 계약 전에 청약홈 입주자모집공고와 분양사무소에서 꼭 확인하세요.</b></div>
   </footer>
 </div>
