@@ -1,5 +1,6 @@
 """국토교통부 실거래가 (아파트, 오피스텔 매매)."""
 import os
+import time
 from concurrent.futures import ThreadPoolExecutor
 import xml.etree.ElementTree as ET
 
@@ -51,17 +52,27 @@ def recent_months(today: str, n: int) -> list[str]:
 class TradeSource:
     """시군구 × 월 단위로 받아 실행 중에 캐시한다. 실패한 유형은 warnings에 남긴다."""
 
-    def __init__(self, fetch=http.fetch):
+    def __init__(self, fetch=http.fetch, log=lambda *_: None):
         self.fetch = fetch
+        self.log = log
         self.cache: dict[tuple, list] = {}
         self.warnings: list[str] = []
         self.broken: set[str] = set()
+        self.deadline = None  # time.monotonic() 값. 지나면 새로 받지 않는다.
+        self.skipped = 0
+
+    def _warn(self, msg: str):
+        self.warnings.append(msg)
+        self.log("    경고: " + msg)
 
     def month(self, kind: str, sgg: str, ym: str) -> list[dict]:
         key = (kind, sgg, ym)
         if key in self.cache:
             return self.cache[key]
         if kind in self.broken:
+            return []
+        if self.deadline is not None and time.monotonic() > self.deadline:
+            self.skipped += 1
             return []
         rows, page = [], 1
         try:
@@ -76,10 +87,10 @@ class TradeSource:
                 page += 1
         except ValueError as e:  # 인증·권한 오류: 이 유형은 이번 실행에서 더 부르지 않는다
             self.broken.add(kind)
-            self.warnings.append(f"{KIND_KO[kind]} 실거래가를 받지 못했습니다: {e}")
+            self._warn(f"{KIND_KO[kind]} 실거래가를 받지 못했습니다: {e}")
             return []
         except Exception as e:
-            self.warnings.append(f"{KIND_KO[kind]} {sgg} {ym} 실거래가 오류: {e}")
+            self._warn(f"{KIND_KO[kind]} {sgg} {ym} 실거래가 오류: {e}")
             return []
         self.cache[key] = rows
         return rows

@@ -38,3 +38,11 @@ def test_unregistered_key_marks_kind_broken_once():
     assert s.recent("officetel", "11200", "2026-12-20") == []
     assert len(calls) == 1
     assert "officetel" in s.broken and len(s.warnings) == 1
+
+
+def test_deadline_stops_new_requests():
+    calls = []
+    s = TradeSource(fetch=lambda *a, **k: calls.append(1) or OK)
+    s.deadline = 0
+    assert s.recent("apt", "41113", "2026-12-20") == []
+    assert calls == [] and s.skipped == 6

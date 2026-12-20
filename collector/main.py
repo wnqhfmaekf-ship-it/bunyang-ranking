@@ -36,6 +36,17 @@ def locate(geo: Geocoder, address: str):
     return None
 
 
+class DegradedRun(RuntimeError):
+    """새 결과가 이전보다 크게 나빠서 저장하지 않음."""
+
+
+def _ok_count(path: Path) -> int:
+    try:
+        return sum(r.get("gap") is not None for r in json.loads(path.read_text())["rows"])
+    except Exception:
+        return 0
+
+
 def run(today: str, out_path: Path, cache_path: Path, fetch=http.fetch, log=print,
         budget_minutes: float = config.BUDGET_MINUTES) -> dict:
     rules = load_rules()
@@ -43,7 +54,8 @@ def run(today: str, out_path: Path, cache_path: Path, fetch=http.fetch, log=prin
     log(f"분양 공고 {len(listings)}건")
     geo = Geocoder(cache_path, fetch=fetch)
     geo.deadline = time.monotonic() + budget_minutes * 60
-    trades_src = TradeSource(fetch=fetch)
+    trades_src = TradeSource(fetch=fetch, log=log)
+    trades_src.deadline = time.monotonic() + config.TRADES_BUDGET_MINUTES * 60
     this_year = int(today[:4])
     rows = []
 
@@ -100,6 +112,8 @@ def run(today: str, out_path: Path, cache_path: Path, fetch=http.fetch, log=prin
     for api in sorted(geo.denied):
         warnings.append(f"네이버 지도 {names[api]} 사용 권한이 없어요(401/403). 네이버 클라우드 콘솔 → Maps → Application에서 "
                         f"{names[api]}를 켜 주세요.")
+    if trades_src.skipped:
+        warnings.append(f"시간 제한으로 실거래 {trades_src.skipped}개월치를 받지 못했어요. 다음 갱신 때 다시 받습니다.")
     if geo.skipped:
         warnings.append(f"시간 제한으로 위치 확인을 {geo.skipped}건 건너뛰었어요. 다음 갱신 때 이어서 채워집니다.")
     if geo.failures:
@@ -112,6 +126,13 @@ def run(today: str, out_path: Path, cache_path: Path, fetch=http.fetch, log=prin
         "warnings": sorted(set(warnings)),
         "rows": sort_rows(rows),
     }
+    ok_new = sum(r["gap"] is not None for r in rows)
+    ok_old = _ok_count(out_path)
+    if ok_old and ok_new < ok_old * config.MIN_KEEP_RATIO:
+        log(f"차익이 계산된 평형이 {ok_old}개 → {ok_new}개로 크게 줄었어요. 자료 서버 장애로 보고 이전 결과를 유지합니다.")
+        for w in result["warnings"]:
+            log("경고: " + w)
+        raise DegradedRun(ok_old, ok_new)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
     log(f"저장: {out_path} ({len(rows)}행, 경고 {len(result['warnings'])}건)")
@@ -125,7 +146,10 @@ def main(argv=None):
     p.add_argument("--out", type=Path, default=ROOT / "site" / "data" / "ranking.json")
     p.add_argument("--cache", type=Path, default=ROOT / "data" / "geocache.json")
     a = p.parse_args(argv)
-    r = run(a.today, a.out, a.cache)
+    try:
+        r = run(a.today, a.out, a.cache)
+    except DegradedRun:
+        sys.exit(1)
     for w in r["warnings"]:
         print("경고:", w, file=sys.stderr)
 

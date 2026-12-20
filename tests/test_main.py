@@ -90,3 +90,20 @@ def test_reverse_denied_is_reported(tmp_path):
 
     r = run("2026-12-20", tmp_path / "o.json", tmp_path / "g.json", fetch=f, log=lambda *_: None)
     assert any("Reverse Geocoding" in w for w in r["warnings"])
+
+
+def test_degraded_run_keeps_previous_result(tmp_path):
+    import pytest
+    from collector.main import DegradedRun
+    out = tmp_path / "o.json"
+    run("2026-12-20", out, tmp_path / "g.json", fetch=fake, log=lambda *_: None)
+    before = out.read_text()
+
+    def broken(url, params=None, headers=None):
+        if "RTMSDataSvcAptTrade" in url:
+            raise OSError("server down")
+        return fake(url, params, headers)
+
+    with pytest.raises(DegradedRun):
+        run("2026-12-20", out, tmp_path / "g.json", fetch=broken, log=lambda *_: None)
+    assert out.read_text() == before

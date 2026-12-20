@@ -4,6 +4,7 @@ name: daily-ranking
 on:
   schedule:
     - cron: "17 21 * * *"   # 매일 06:17 KST
+    - cron: "17 3 * * *"    # 12:17 KST (아침 실행이 실패했을 때 대비)
   workflow_dispatch:
   push:
     branches: [main]
