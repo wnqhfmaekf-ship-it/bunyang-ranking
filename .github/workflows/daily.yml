@@ -1,20 +1,19 @@
 name: daily-ranking
 
+# 매일 순위 데이터를 만들어 저장소에 올린다. Render가 이 커밋을 보고 사이트를 다시 배포한다.
 on:
   schedule:
     - cron: "17 21 * * *"   # 매일 06:17 KST
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["site/**", "collector/**", "config/**"]
+    paths: ["collector/**", "config/**"]
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: daily-ranking
   cancel-in-progress: false
 
 jobs:
@@ -33,23 +32,14 @@ jobs:
           NAVER_MAP_CLIENT_ID: ${{ secrets.NAVER_MAP_CLIENT_ID }}
           NAVER_MAP_CLIENT_SECRET: ${{ secrets.NAVER_MAP_CLIENT_SECRET }}
         run: python -u -m collector.main
-      - name: 좌표 캐시 저장
+      - name: 좌표 캐시 저장 (수집이 실패해도)
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/geocache.json
-          git diff --cached --quiet || git commit -m "좌표 캐시 갱신 [skip ci]" && git push || true
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          if ! git diff --cached --quiet; then git commit -m "좌표 캐시 갱신" && git push; fi
+      - name: 순위 데이터 올리기
+        run: |
+          git add site/data/ranking.json
+          if ! git diff --cached --quiet; then git commit -m "순위 데이터 갱신 $(TZ=Asia/Seoul date +%F)" && git pull --rebase && git push; fi
