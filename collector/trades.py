@@ -4,6 +4,8 @@ import xml.etree.ElementTree as ET
 
 from . import config, http
 
+KIND_KO = {"apt": "아파트", "officetel": "오피스텔"}
+
 
 def parse_trades(xml_text: str, kind: str, sgg_code: str) -> tuple[list[dict], int]:
     """(거래 목록, totalCount). 해제된 거래는 뺀다. 결과 코드가 성공이 아니면 ValueError."""
@@ -73,10 +75,10 @@ class TradeSource:
                 page += 1
         except ValueError as e:  # 인증·권한 오류: 이 유형은 이번 실행에서 더 부르지 않는다
             self.broken.add(kind)
-            self.warnings.append(f"{kind} 실거래가를 받지 못했습니다: {e}")
+            self.warnings.append(f"{KIND_KO[kind]} 실거래가를 받지 못했습니다: {e}")
             return []
         except Exception as e:
-            self.warnings.append(f"{kind} {sgg} {ym} 실거래가 오류: {e}")
+            self.warnings.append(f"{KIND_KO[kind]} {sgg} {ym} 실거래가 오류: {e}")
             return []
         self.cache[key] = rows
         return rows

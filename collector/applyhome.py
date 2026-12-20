@@ -5,6 +5,8 @@ import os
 
 from . import config, http
 
+KIND_KO = {"apt": "아파트", "officetel": "오피스텔"}
+
 # (목록 API, 평형 API, 접수마감 필드)
 SOURCES = {
     "apt": ("getAPTLttotPblancDetail", "getAPTLttotPblancMdl", "RCEPT_ENDDE", "RCEPT_BGNDE"),
@@ -73,7 +75,7 @@ def fetch_listings(today: str, fetch=http.fetch) -> tuple[list[dict], list[str]]
         try:
             details = _get_all(fetch, list_ep, {f"{end_field}::GTE": today})
         except Exception as e:
-            warnings.append(f"{kind} 분양 목록을 받지 못했습니다: {e}")
+            warnings.append(f"{KIND_KO[kind]} 분양 목록을 받지 못했습니다: {e}")
             continue
         for r in details:
             if kind == "apt" and r.get("RENT_SECD") not in (None, "0"):

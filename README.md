@@ -13,7 +13,7 @@
    - `DATA_GO_KR_SERVICE_KEY`: 공공데이터포털 인증키(일반 인증키). 다음 세 서비스를 활용 신청해야 합니다.
      - 한국부동산원 청약홈 분양정보 조회 서비스
      - 국토교통부 아파트 매매 실거래가 자료
-     - 국토교통부 오피스텔 매매 신고 자료
+     - 국토교통부 오피스텔 매매 실거래가 자료
    - `NAVER_MAP_CLIENT_ID`, `NAVER_MAP_CLIENT_SECRET`: 네이버 클라우드 플랫폼 → Maps Application의 Client ID / Client Secret (Geocoding, Reverse Geocoding 사용 설정)
 3. **Settings → Pages → Source**를 **GitHub Actions**로 바꿉니다.
 4. **Actions → daily-ranking → Run workflow**로 첫 실행을 합니다. 이후에는 매일 06:17(한국시간)에 자동으로 돌아갑니다.
