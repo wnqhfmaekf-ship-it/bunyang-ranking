@@ -7,6 +7,7 @@ import datetime as dt
 import json
 import re
 import sys
+import time
 from pathlib import Path
 
 from . import config, http
@@ -35,11 +36,13 @@ def locate(geo: Geocoder, address: str):
     return None
 
 
-def run(today: str, out_path: Path, cache_path: Path, fetch=http.fetch, log=print) -> dict:
+def run(today: str, out_path: Path, cache_path: Path, fetch=http.fetch, log=print,
+        budget_minutes: float = config.BUDGET_MINUTES) -> dict:
     rules = load_rules()
     listings, warnings = fetch_listings(today, fetch=fetch)
     log(f"분양 공고 {len(listings)}건")
     geo = Geocoder(cache_path, fetch=fetch)
+    geo.deadline = time.monotonic() + budget_minutes * 60
     trades_src = TradeSource(fetch=fetch)
     this_year = int(today[:4])
     rows = []
@@ -51,14 +54,24 @@ def run(today: str, out_path: Path, cache_path: Path, fetch=http.fetch, log=prin
         resale = estimate(l, rules, total_units=l.get("units"))
         trades = []
         if center:
-            for sgg, sgg_name in geo.regions_within(*center, config.RADIUS_KM).items():
-                for t in trades_src.recent(l["kind"], sgg, today):
-                    # 좌표 변환은 비교에 쓸 수 있는 평형만 (호출 수 절약)
-                    if not any(abs(t["area"] - m["area"]) <= config.AREA_TOLERANCE for m in l["models"]):
-                        continue
-                    c = geo.geocode(f"{sgg_name} {t['umd']} {t['jibun']}")
-                    if c:
-                        trades.append({**t, "lat": c[0], "lng": c[1]})
+            regions = geo.regions_within(*center, config.RADIUS_KM)
+            trades_src.prefetch(l["kind"], regions, today)
+            # 좌표 변환은 비교에 쓸 수 있는 평형만 (호출 수 절약)
+            cands = [(t, f"{regions[sgg]} {t['umd']} {t['jibun']}")
+                     for sgg in regions for t in trades_src.recent(l["kind"], sgg, today)
+                     if any(abs(t["area"] - m["area"]) <= config.AREA_TOLERANCE for m in l["models"])]
+            is_new = lambda t: t["build_year"] and t["build_year"] >= this_year - config.MAX_AGE_YEARS
+
+            def attach(group):
+                coords = geo.geocode_many(addr for _, addr in group)
+                return [{**t, "lat": coords[a][0], "lng": coords[a][1]} for t, a in group if coords.get(a)]
+
+            # 신축부터 위치를 찾고, 신축 비교 대상이 없는 평형이 있을 때만 구축까지 찾는다
+            trades = attach([c for c in cands if is_new(c[0])])
+            if any(compare(m["area"], m["price"], l["kind"], center, trades, this_year)["samples"] == 0
+                   for m in l["models"]):
+                trades += attach([c for c in cands if not is_new(c[0])])
+            log(f"    시군구 {len(regions)}곳, 후보 거래 {len(cands)}건, 위치 확인 {len(trades)}건")
         for m in l["models"]:
             stats = compare(m["area"], m["price"], l["kind"], center, trades, this_year) if center else \
                 {"market": None, "gap": None, "rate": None, "samples": 0, "old_included": False,
@@ -83,6 +96,8 @@ def run(today: str, out_path: Path, cache_path: Path, fetch=http.fetch, log=prin
         geo.save()
 
     warnings += trades_src.warnings
+    if geo.skipped:
+        warnings.append(f"시간 제한으로 위치 확인을 {geo.skipped}건 건너뛰었어요. 다음 갱신 때 이어서 채워집니다.")
     if geo.failures:
         warnings.append(f"좌표 변환 실패 {geo.failures}건")
     result = {
@@ -100,6 +115,7 @@ def run(today: str, out_path: Path, cache_path: Path, fetch=http.fetch, log=prin
 
 
 def main(argv=None):
+    sys.stdout.reconfigure(line_buffering=True)
     p = argparse.ArgumentParser()
     p.add_argument("--today", default=dt.datetime.now(KST).strftime("%Y-%m-%d"))
     p.add_argument("--out", type=Path, default=ROOT / "site" / "data" / "ranking.json")

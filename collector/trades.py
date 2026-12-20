@@ -1,5 +1,6 @@
 """국토교통부 실거래가 (아파트, 오피스텔 매매)."""
 import os
+from concurrent.futures import ThreadPoolExecutor
 import xml.etree.ElementTree as ET
 
 from . import config, http
@@ -82,6 +83,13 @@ class TradeSource:
             return []
         self.cache[key] = rows
         return rows
+
+    def prefetch(self, kind: str, sggs, today: str, months: int = config.MONTHS,
+                 workers: int = config.WORKERS) -> None:
+        jobs = [(kind, g, ym) for g in sggs for ym in recent_months(today, months)
+                if (kind, g, ym) not in self.cache]
+        with ThreadPoolExecutor(workers) as ex:
+            list(ex.map(lambda j: self.month(*j), jobs))
 
     def recent(self, kind: str, sgg: str, today: str, months: int = config.MONTHS) -> list[dict]:
         return [r for ym in recent_months(today, months) for r in self.month(kind, sgg, ym)]

@@ -5,7 +5,7 @@ import urllib.request
 
 
 def fetch(url: str, params: dict | None = None, headers: dict | None = None,
-          timeout: float = 60, retries: int = 3) -> str:
+          timeout: float = 30, retries: int = 3) -> str:
     if params:
         url = url + "?" + urllib.parse.urlencode(params)
     req = urllib.request.Request(url, headers=headers or {})

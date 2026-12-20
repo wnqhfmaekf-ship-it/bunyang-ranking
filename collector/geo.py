@@ -2,6 +2,8 @@
 import json
 import math
 import os
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import config, http
@@ -40,6 +42,8 @@ class Geocoder:
             "Accept": "application/json",
         }
         self.failures = 0
+        self.skipped = 0
+        self.deadline = None  # time.monotonic() 값. 지나면 캐시에 없는 주소는 건너뛴다.
 
     def save(self):
         self.cache_path.parent.mkdir(parents=True, exist_ok=True)
@@ -49,6 +53,9 @@ class Geocoder:
         key = "g:" + address
         if key in self.cache:
             return tuple(self.cache[key]) if self.cache[key] else None
+        if self.deadline is not None and time.monotonic() > self.deadline:
+            self.skipped += 1
+            return None
         result = None
         try:
             d = json.loads(self.fetch(config.NAVER_GEOCODE, {"query": address}, self.headers))
@@ -60,6 +67,12 @@ class Geocoder:
             return None  # 실패는 캐시하지 않는다 (다음에 다시 시도)
         self.cache[key] = list(result) if result else None
         return result
+
+    def geocode_many(self, addresses, workers: int = config.WORKERS) -> dict:
+        """여러 주소를 동시에 변환. {주소: 좌표 또는 None}"""
+        todo = list(dict.fromkeys(addresses))
+        with ThreadPoolExecutor(workers) as ex:
+            return dict(zip(todo, ex.map(self.geocode, todo)))
 
     def region(self, lat: float, lng: float) -> tuple[str, str] | None:
         """좌표가 속한 (시군구코드 5자리, '경기도 수원시 권선구')."""

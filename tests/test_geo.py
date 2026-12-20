@@ -41,3 +41,26 @@ def test_region_parses_legalcode(tmp_path):
 
     g = Geocoder(tmp_path / "c.json", fetch=fake)
     assert g.region(37.2, 127.0) == ("41113", "경기도 수원시 권선구")
+
+
+def test_deadline_skips_uncached_lookups(tmp_path):
+    def fake(url, params=None, headers=None):
+        return json.dumps({"addresses": [{"x": "127.1", "y": "37.2"}]})
+
+    g = Geocoder(tmp_path / "c.json", fetch=fake)
+    assert g.geocode("cached") == (37.2, 127.1)
+    g.deadline = 0  # 이미 지남
+    assert g.geocode("cached") == (37.2, 127.1)
+    assert g.geocode("new") is None and g.skipped == 1
+
+
+def test_geocode_many_dedupes(tmp_path):
+    calls = []
+
+    def fake(url, params=None, headers=None):
+        calls.append(params["query"])
+        return json.dumps({"addresses": [{"x": "1", "y": "2"}]})
+
+    g = Geocoder(tmp_path / "c.json", fetch=fake)
+    assert g.geocode_many(["a", "b", "a"]) == {"a": (2.0, 1.0), "b": (2.0, 1.0)}
+    assert sorted(calls) == ["a", "b"]

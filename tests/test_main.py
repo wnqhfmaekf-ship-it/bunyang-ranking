@@ -55,3 +55,26 @@ def test_run_end_to_end(tmp_path):
     assert [c["name"] for c in top["complexes"]] == ["근처신축"]
     small = [x for x in r["rows"] if x["area"] == 59.0][0]
     assert small["status"] == "no_trades" and small["rank"] is None
+
+
+def test_old_buildings_geocoded_only_when_no_new(tmp_path):
+    queries = []
+
+    def f(url, params=None, headers=None):
+        if "map-geocode" in url:
+            queries.append(params["query"])
+        if "RTMSDataSvcAptTrade" in url and params["DEAL_YMD"] == "202611":
+            return TRADES.replace("<buildYear>2022</buildYear><dealAmount>300,000",
+                                  "<buildYear>1990</buildYear><dealAmount>300,000")
+        return fake(url, params, headers)
+
+    run("2026-12-20", tmp_path / "o.json", tmp_path / "g.json", fetch=f, log=lambda *_: None)
+    # 84㎡는 신축 비교 대상이 있지만 59㎡는 없으므로 구축(먼동 99)도 찾는다
+    assert any(q.endswith("먼동 99") for q in queries)
+
+
+def test_budget_zero_still_writes_output(tmp_path):
+    r = run("2026-12-20", tmp_path / "o.json", tmp_path / "g.json", fetch=fake,
+            log=lambda *_: None, budget_minutes=0)
+    assert (tmp_path / "o.json").exists()
+    assert any("시간 제한" in w for w in r["warnings"])
