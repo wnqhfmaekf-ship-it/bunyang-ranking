@@ -31,6 +31,8 @@
   .warns { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 10px 14px;
     font-size: 13px; margin-bottom: 14px; }
   .warns ul { margin: 4px 0 0; padding-left: 18px; }
+  .warns details { margin-top: 4px; }
+  .warns summary { cursor: pointer; font-size: 12px; }
   .filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; background: var(--card);
     border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 14px; }
   .filters label { display: flex; flex-direction: column; font-size: 12px; color: var(--sub); gap: 4px; }
@@ -268,7 +270,11 @@ function init(data) {
   $("#meta").textContent = `기준 ${data.generated_at.replace("T", " ").slice(0, 16)} · 매일 자동 갱신`;
   if (data.warnings.length) {
     $("#warns").hidden = false;
-    $("#warns").innerHTML = `일부 자료를 받지 못했어요.<ul>${data.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`;
+    const months = data.warnings.filter((w) => w.includes("실거래가 오류")).length;
+    const head = months
+      ? `이번 갱신에서 일부 지역의 실거래 ${months}개월치를 받지 못해 비교에서 빠졌어요. 다음 갱신 때 다시 받아요.`
+      : "이번 갱신에서 일부 자료를 받지 못했어요. 다음 갱신 때 다시 받아요.";
+    $("#warns").innerHTML = `${head}<details><summary>자세히</summary><ul>${data.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></details>`;
   }
   const c = data.criteria;
   $("#criteria").textContent = `비교 기준: 반경 ${c.radius_km}km · 같은 유형 · 전용 ±${c.area_tolerance}㎡ · 최근 ${c.months}개월 실거래 평균 · 준공 ${c.max_age_years}년 이내 우선 · ${c.min_samples}건 미만은 "표본 적음"`;
