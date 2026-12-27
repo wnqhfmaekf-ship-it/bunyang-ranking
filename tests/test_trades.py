@@ -59,3 +59,30 @@ def test_failed_month_not_retried_in_same_run():
     s.prefetch("apt", ["41113"], "2026-12-20")
     s.recent("apt", "41113", "2026-12-20")
     assert len(calls) == 6
+
+
+def test_server_down_stops_after_consecutive_failures():
+    calls = []
+
+    def f(*a, **k):
+        calls.append(1)
+        raise OSError("timed out")
+
+    s = TradeSource(fetch=f)
+    s.prefetch("apt", ["41113", "41115"], "2026-12-20", workers=1)
+    assert s.down
+    assert len(calls) == 9 and s.skipped == 3
+
+
+def test_success_resets_failure_count():
+    n = {"i": 0}
+
+    def f(*a, **k):
+        n["i"] += 1
+        if n["i"] % 5 == 0:
+            return OK
+        raise OSError("timed out")
+
+    s = TradeSource(fetch=f)
+    s.prefetch("apt", ["41113", "41115"], "2026-12-20", workers=1)
+    assert not s.down

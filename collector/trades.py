@@ -1,5 +1,6 @@
 """국토교통부 실거래가 (아파트, 오피스텔 매매)."""
 import os
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 import xml.etree.ElementTree as ET
@@ -60,6 +61,9 @@ class TradeSource:
         self.broken: set[str] = set()
         self.deadline = None  # time.monotonic() 값. 지나면 새로 받지 않는다.
         self.skipped = 0
+        self.down = False  # 연속 네트워크 오류로 서버 장애라고 판단하면 True
+        self._fails_in_row = 0
+        self._lock = threading.Lock()
 
     def _warn(self, msg: str):
         self.warnings.append(msg)
@@ -70,6 +74,9 @@ class TradeSource:
         if key in self.cache:
             return self.cache[key]
         if kind in self.broken:
+            return []
+        if self.down:
+            self.skipped += 1
             return []
         if self.deadline is not None and time.monotonic() > self.deadline:
             self.skipped += 1
@@ -92,7 +99,14 @@ class TradeSource:
         except Exception as e:
             self._warn(f"{KIND_KO[kind]} {sgg} {ym} 실거래가 오류: {e}")
             self.cache[key] = []  # 같은 실행 안에서는 다시 요청하지 않는다
+            with self._lock:
+                self._fails_in_row += 1
+                if not self.down and self._fails_in_row >= config.TRADES_DOWN_AFTER:
+                    self.down = True
+                    self._warn(f"실거래가 서버가 {self._fails_in_row}번 연달아 응답하지 않아 이번 실행에서는 조회를 멈춥니다.")
             return []
+        with self._lock:
+            self._fails_in_row = 0
         self.cache[key] = rows
         return rows
 

@@ -23,24 +23,38 @@ jobs:
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
+      - name: 오늘 이미 갱신됐으면 대비 실행은 건너뛰기
+        id: fresh
+        if: github.event_name == 'schedule' && github.event.schedule == '17 3 * * *'
+        run: |
+          today=$(TZ=Asia/Seoul date +%F)
+          made=$(python3 -c "import json;print(json.load(open('site/data/ranking.json'))['generated_at'][:10])" || true)
+          if [ "$made" = "$today" ]; then
+            echo "오늘($today) 아침 갱신이 이미 끝나서 대비 실행은 건너뜁니다."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-python@v5
+        if: steps.fresh.outputs.skip != 'true'
         with:
           python-version: "3.12"
-      - run: pip install pytest && python -m pytest -q tests
+      - if: steps.fresh.outputs.skip != 'true'
+        run: pip install pytest && python -m pytest -q tests
       - name: 수집
+        if: steps.fresh.outputs.skip != 'true'
         env:
           DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
           NAVER_MAP_CLIENT_ID: ${{ secrets.NAVER_MAP_CLIENT_ID }}
           NAVER_MAP_CLIENT_SECRET: ${{ secrets.NAVER_MAP_CLIENT_SECRET }}
         run: python -u -m collector.main
       - name: 좌표 캐시 저장 (수집이 실패해도)
-        if: always()
+        if: always() && steps.fresh.outputs.skip != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/geocache.json
           if ! git diff --cached --quiet; then git commit -m "좌표 캐시 갱신" && git push; fi
       - name: 순위 데이터 올리기
+        if: steps.fresh.outputs.skip != 'true'
         run: |
           git add site/data/ranking.json
           if ! git diff --cached --quiet; then git commit -m "순위 데이터 갱신 $(TZ=Asia/Seoul date +%F)" && git pull --rebase && git push; fi

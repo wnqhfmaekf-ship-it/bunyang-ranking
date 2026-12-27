@@ -47,6 +47,15 @@ def _ok_count(path: Path) -> int:
         return 0
 
 
+def _age_hours(path: Path) -> float | None:
+    """이전 결과가 만들어진 지 몇 시간 됐는지. 읽을 수 없으면 None."""
+    try:
+        made = dt.datetime.fromisoformat(json.loads(path.read_text())["generated_at"])
+        return (dt.datetime.now(KST) - made).total_seconds() / 3600
+    except Exception:
+        return None
+
+
 def run(today: str, out_path: Path, cache_path: Path, fetch=http.fetch, log=print,
         budget_minutes: float = config.BUDGET_MINUTES) -> dict:
     rules = load_rules()
@@ -149,6 +158,11 @@ def main(argv=None):
     try:
         r = run(a.today, a.out, a.cache)
     except DegradedRun:
+        age = _age_hours(a.out)
+        if age is not None and age < config.FRESH_HOURS:
+            # 사이트에는 아직 새 결과가 있으니 실패로 표시하지 않는다 (다음 실행에서 다시 시도)
+            print(f"::warning::자료 서버 장애로 이번 갱신은 건너뛰었어요. 사이트는 {age:.0f}시간 전 결과를 그대로 보여 줍니다.")
+            return
         sys.exit(1)
     for w in r["warnings"]:
         print("경고:", w, file=sys.stderr)
